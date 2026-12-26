@@ -2,9 +2,9 @@ package com.example.studymate;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
-import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.studymate.database.DatabaseHelper;
 
@@ -31,6 +31,11 @@ public class MainActivity extends AppCompatActivity {
         btnModuleCalendar = findViewById(R.id.btnModuleCalendar);
         btnModuleReports = findViewById(R.id.btnModuleReports);
 
+        // Poore Total, Pending, Completed box ko clickable banayein (1 tap mein open hoga)
+        ((View) tvTotalCount.getParent()).setOnClickListener(v -> openFilteredAssignments("ALL"));
+        ((View) tvPendingCount.getParent()).setOnClickListener(v -> openFilteredAssignments("PENDING"));
+        ((View) tvCompletedCount.getParent()).setOnClickListener(v -> openFilteredAssignments("COMPLETED"));
+
         btnModuleAssignments.setOnClickListener(v ->
                 startActivity(new Intent(MainActivity.this, AssignmentListActivity.class)));
 
@@ -45,6 +50,12 @@ public class MainActivity extends AppCompatActivity {
 
         btnModuleReports.setOnClickListener(v ->
                 startActivity(new Intent(MainActivity.this, ProgressReportActivity.class)));
+    }
+
+    private void openFilteredAssignments(String status) {
+        Intent intent = new Intent(MainActivity.this, AssignmentListActivity.class);
+        intent.putExtra("FILTER_STATUS", status);
+        startActivity(intent);
     }
 
     @Override

@@ -1,6 +1,13 @@
 package com.example.studymate;
 
+import android.Manifest;
+import android.app.AlarmManager;
 import android.app.DatePickerDialog;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -9,6 +16,8 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import com.example.studymate.database.DatabaseHelper;
 import com.example.studymate.models.Assignment;
 import com.example.studymate.models.Subject;
@@ -23,6 +32,7 @@ public class AddAssignmentActivity extends AppCompatActivity {
     private TextView tvSelectedDate, tvFormHeader;
     private Button btnPickDate, btnSave;
     private String selectedDate = "";
+    private int selectedYear = 0, selectedMonth = 0, selectedDay = 0;
     private DatabaseHelper dbHelper;
 
     private boolean isEdit = false;
@@ -32,6 +42,15 @@ public class AddAssignmentActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_add_assignment);
+
+        // Android 13+ Notification Permission Request
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this,
+                        new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
+            }
+        }
 
         dbHelper = new DatabaseHelper(this);
 
@@ -84,6 +103,9 @@ public class AddAssignmentActivity extends AppCompatActivity {
         btnPickDate.setOnClickListener(v -> {
             Calendar calendar = Calendar.getInstance();
             DatePickerDialog dialog = new DatePickerDialog(this, (view, y, m, d) -> {
+                selectedYear = y;
+                selectedMonth = m;
+                selectedDay = d;
                 selectedDate = d + "/" + (m + 1) + "/" + y;
                 tvSelectedDate.setText("Due Date: " + selectedDate);
             }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH));
@@ -105,9 +127,46 @@ public class AddAssignmentActivity extends AppCompatActivity {
                 Toast.makeText(this, "Assignment Updated!", Toast.LENGTH_SHORT).show();
             } else {
                 dbHelper.insertAssignment(new Assignment(title, subject, selectedDate, 0, priority));
-                Toast.makeText(this, "Assignment Saved!", Toast.LENGTH_SHORT).show();
+
+                // Selected Due Date ke din subah 9:00 AM ka time set karein
+                Calendar notifyCal = Calendar.getInstance();
+                notifyCal.set(Calendar.YEAR, selectedYear);
+                notifyCal.set(Calendar.MONTH, selectedMonth);
+                notifyCal.set(Calendar.DAY_OF_MONTH, selectedDay);
+                notifyCal.set(Calendar.HOUR_OF_DAY, 9);
+                notifyCal.set(Calendar.MINUTE, 0);
+                notifyCal.set(Calendar.SECOND, 0);
+
+                long triggerTime = notifyCal.getTimeInMillis();
+
+                // Agar aaj ki date chuni hai aur 9 AM nikal chuka hai, to 10 second baad alert bhejein
+                if (triggerTime <= System.currentTimeMillis()) {
+                    triggerTime = System.currentTimeMillis() + 10000;
+                }
+
+                scheduleNotification(title, subject, selectedDate, triggerTime);
+                Toast.makeText(this, "Assignment Saved! Reminder set.", Toast.LENGTH_SHORT).show();
             }
             finish();
         });
+    }
+
+    private void scheduleNotification(String title, String subject, String dueDate, long triggerTimeMillis) {
+        Intent intent = new Intent(this, ReminderReceiver.class);
+        intent.putExtra("TITLE", title);
+        intent.putExtra("SUBJECT", subject);
+        intent.putExtra("DUE_DATE", dueDate);
+
+        PendingIntent pendingIntent = PendingIntent.getBroadcast(
+                this,
+                (int) System.currentTimeMillis(),
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        AlarmManager alarmManager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+        if (alarmManager != null) {
+            alarmManager.set(AlarmManager.RTC_WAKEUP, triggerTimeMillis, pendingIntent);
+        }
     }
 }

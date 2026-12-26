@@ -2,6 +2,7 @@ package com.example.studymate.adapters;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -20,13 +21,34 @@ import java.util.List;
 public class AssignmentAdapter extends RecyclerView.Adapter<AssignmentAdapter.ViewHolder> {
 
     private final Context context;
-    private final List<Assignment> assignmentList;
+    private List<Assignment> assignmentList;
     private final DatabaseHelper dbHelper;
 
     public AssignmentAdapter(Context context, List<Assignment> assignmentList) {
         this.context = context;
         this.assignmentList = assignmentList;
         this.dbHelper = new DatabaseHelper(context);
+    }
+
+    // Search filter ke liye list update method
+    public void updateList(List<Assignment> newList) {
+        this.assignmentList = newList;
+        notifyDataSetChanged();
+    }
+
+    // Swipe-to-delete helper methods
+    public Assignment getItemAt(int position) {
+        return assignmentList.get(position);
+    }
+
+    public void removeItem(int position) {
+        assignmentList.remove(position);
+        notifyItemRemoved(position);
+    }
+
+    public void restoreItem(Assignment item, int position) {
+        assignmentList.add(position, item);
+        notifyItemInserted(position);
     }
 
     @NonNull
@@ -43,14 +65,15 @@ public class AssignmentAdapter extends RecyclerView.Adapter<AssignmentAdapter.Vi
         holder.tvSubject.setText(item.getSubject());
         holder.tvDueDate.setText("Due: " + item.getDueDate());
 
+        // Priority Badge Logic
         String priority = item.getPriority() != null ? item.getPriority() : "Medium";
         holder.tvPriorityBadge.setText(priority.toUpperCase());
         if (priority.equalsIgnoreCase("High")) {
-            holder.tvPriorityBadge.setBackgroundColor(android.graphics.Color.parseColor("#E53935"));
+            holder.tvPriorityBadge.setBackgroundColor(Color.parseColor("#E53935"));
         } else if (priority.equalsIgnoreCase("Low")) {
-            holder.tvPriorityBadge.setBackgroundColor(android.graphics.Color.parseColor("#43A047"));
+            holder.tvPriorityBadge.setBackgroundColor(Color.parseColor("#43A047"));
         } else {
-            holder.tvPriorityBadge.setBackgroundColor(android.graphics.Color.parseColor("#FB8C00"));
+            holder.tvPriorityBadge.setBackgroundColor(Color.parseColor("#FB8C00"));
         }
 
         holder.cbCompleted.setOnCheckedChangeListener(null);
@@ -72,18 +95,21 @@ public class AssignmentAdapter extends RecyclerView.Adapter<AssignmentAdapter.Vi
         holder.btnEdit.setOnClickListener(v -> {
             Intent intent = new Intent(context, AddAssignmentActivity.class);
             intent.putExtra("IS_EDIT", true);
-            intent.putExtra("PRIORITY", item.getPriority());
             intent.putExtra("ID", item.getId());
             intent.putExtra("TITLE", item.getTitle());
             intent.putExtra("SUBJECT", item.getSubject());
             intent.putExtra("DUE_DATE", item.getDueDate());
+            intent.putExtra("PRIORITY", item.getPriority());
             context.startActivity(intent);
         });
 
         holder.btnDelete.setOnClickListener(v -> {
-            dbHelper.deleteAssignment(item.getId());
-            assignmentList.remove(holder.getAdapterPosition());
-            notifyItemRemoved(holder.getAdapterPosition());
+            int pos = holder.getAdapterPosition();
+            if (pos != RecyclerView.NO_POSITION) {
+                dbHelper.deleteAssignment(item.getId());
+                assignmentList.remove(pos);
+                notifyItemRemoved(pos);
+            }
         });
     }
 
@@ -93,7 +119,7 @@ public class AssignmentAdapter extends RecyclerView.Adapter<AssignmentAdapter.Vi
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
-        TextView tvTitle, tvSubject, tvDueDate;
+        TextView tvTitle, tvSubject, tvDueDate, tvPriorityBadge;
         CheckBox cbCompleted;
         ImageButton btnEdit, btnDelete;
 
@@ -102,6 +128,7 @@ public class AssignmentAdapter extends RecyclerView.Adapter<AssignmentAdapter.Vi
             tvTitle = itemView.findViewById(R.id.tvTitle);
             tvSubject = itemView.findViewById(R.id.tvSubject);
             tvDueDate = itemView.findViewById(R.id.tvDueDate);
+            tvPriorityBadge = itemView.findViewById(R.id.tvPriorityBadge);
             cbCompleted = itemView.findViewById(R.id.cbCompleted);
             btnEdit = itemView.findViewById(R.id.btnEdit);
             btnDelete = itemView.findViewById(R.id.btnDelete);
